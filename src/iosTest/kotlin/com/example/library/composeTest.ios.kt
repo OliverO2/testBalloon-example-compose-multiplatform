@@ -11,6 +11,10 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.native.concurrent.ObsoleteWorkersApi
 import kotlin.native.concurrent.Worker
 
+// WORKAROUND https://github.com/infix-de/testBalloon/issues/108
+// `runComposeUiTest` on iOS will block the startup thread unless invoked on that thread. We do this in a
+// way that avoids a deadlock with TestBalloon's top-level `runBlocking` invocation.
+// https://github.com/JetBrains/compose-multiplatform-core/blob/0cc79f170afcbba03fa52c60ff22a0b14735a2df/compose/ui/ui-test/src/darwinMain/kotlin/androidx/compose/ui/test/Synchronization.darwinMain.kt#L35-L48
 actual suspend fun Test.ExecutionScope.runComposeTest(
     config: ComposeUiTestConfig,
     action: suspend ComposeUiTest.() -> Unit
