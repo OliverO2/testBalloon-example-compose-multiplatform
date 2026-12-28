@@ -23,7 +23,7 @@ actual suspend fun Test.ExecutionScope.runComposeTest(
         continuation.resumeWith(
             runCatching {
                 @OptIn(ExperimentalTestApi::class)
-                runComposeUiTest(config = ComposeUiTestConfig(testTimeout = config.testTimeout)) { action() }
+                runComposeUiTest(config = config) { action() }
             }
         )
     }
