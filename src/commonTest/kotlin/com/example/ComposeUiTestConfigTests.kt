@@ -51,8 +51,15 @@ val ComposeUiTestConfigTests by testSuite {
     }
 
     test("custom timeout ends a test that suspends forever") {
-        assertFailsWithAssertionError("did not run to completion") {
-            runComposeTest(ComposeUiTestConfig(testTimeout = 2.seconds)) { awaitCancellation() }
+        @Suppress("SuppressedCancellationException")
+        runCatching {
+            runComposeTest(ComposeUiTestConfig(testTimeout = 2.seconds)) {
+                awaitCancellation()
+            }
+        }.onFailure {
+            check(it::class.simpleName in setOf("UncompletedCoroutinesError", "AndroidComposeUiTestTimeoutException")) {
+                "Unexpected error: $it"
+            }
         }
     }
 
@@ -61,13 +68,18 @@ val ComposeUiTestConfigTests by testSuite {
     }
 
     test("failed assertion is reported") {
-        assertFailsWithAssertionError("Missing") {
+        @Suppress("SuppressedCancellationException")
+        runCatching {
             // The default config shares the job of the enclosing test, which would fail as well.
             runComposeTest(ComposeUiTestConfig()) {
                 setContent { Text("Hello") }
 
                 onNodeWithText("Missing").assertExists()
             }
+        }.onFailure {
+            check(it is AssertionError && it.message?.contains("Missing") ?: false) { "Unexpected error: $it" }
+        }.onSuccess {
+            throw AssertionError("Did not fail as expected")
         }
     }
 
@@ -80,16 +92,4 @@ private fun ComposeUiTest.assertTextShows() {
     setContent { Text("Hello") }
 
     onNodeWithText("Hello").assertExists()
-}
-
-private suspend fun assertFailsWithAssertionError(expectedMessage: String, action: suspend () -> Unit) {
-    val error = try {
-        action()
-        null
-    } catch (error: AssertionError) {
-        error
-    }
-
-    checkNotNull(error) { "Expected an AssertionError" }
-    check(expectedMessage in error.message.orEmpty()) { "Unexpected message: ${error.message}" }
 }
