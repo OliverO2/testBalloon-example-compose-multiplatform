@@ -26,24 +26,29 @@ actual suspend fun Test.ExecutionScope.runComposeTest(
 
     val outerCoroutineContext = currentCoroutineContext()
 
+    // We remove the dispatcher from the configuration if it is using the outer coroutine context, to avoid scheduling
+    // back to the wrong thread. We also remove its scheduler, as `runComposeUiTest` installs a test dispatcher with its
+    // own scheduler via `runTest` and would reject having two different schedulers active at the same time.
     suspendCancellableCoroutine { continuation ->
         uiThreadWorker.executeAfter {
             continuation.resumeWith(
                 runCatching {
                     @OptIn(ExperimentalTestApi::class)
-                    runComposeUiTest(config = config.withoutDispatcherOf(outerCoroutineContext)) { action() }
+                    runComposeUiTest(config = config.withoutDispatcherAndSchedulerOf(outerCoroutineContext)) {
+                        action()
+                    }
                 }
             )
         }
     }
 }
 
-private fun ComposeUiTestConfig.withoutDispatcherOf(otherCoroutineContext: CoroutineContext): ComposeUiTestConfig {
+private fun ComposeUiTestConfig.withoutDispatcherAndSchedulerOf(
+    otherCoroutineContext: CoroutineContext
+): ComposeUiTestConfig {
     // If the configuration contains an individually supplied coroutine context, return it as is.
     if (runTestContext[ContinuationInterceptor] !== otherCoroutineContext[ContinuationInterceptor]) return this
 
-    // Remove the dispatcher.
-    // Also remove its scheduler, as keeping it was also observed to trigger a deadlock for unknown reasons.
     return ComposeUiTestConfig(
         effectContext = effectContext,
         runTestContext = runTestContext.minusKey(ContinuationInterceptor).minusKey(TestCoroutineScheduler),
